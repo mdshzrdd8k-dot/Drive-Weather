@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drive weather</title>
+<meta name="claude:search" content="A phone app that shows the weather along a drive at the time you would reach each place. Pick where you start and where you're going, then drag a slider to change when you leave and compare departure times. Lists each stop with arrival time, temperature, rain, snow, ice, wind and fog, plus a map. Quiet white or near-black page with one winding gray road that turns rust orange where the weather is rough. A road trip weather planner.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Drive">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;600;700&display=swap">
+<style>
+/* Ink on paper, plus one accent that only ever means rough weather */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#131415);--ink:light-dark(#1c1e20,#efefec);--mute:light-dark(#63676c,#a2a6aa);--line:light-dark(#e2e3e2,#2d3032);--road:light-dark(#85898d,#6f7478);--bad:light-dark(#c8481c,#ff8f66);--care:light-dark(#d98a68,#c27a5e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:auto;padding:max(14px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(32px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+h1,h2,p,ol,ul{margin:0;padding:0}ol,ul{list-style:none}h2{font-size:17px;font-weight:600;margin:32px 0 8px}
+button,input,select{font:inherit;color:inherit}button{background:none;border:0;min-height:44px;padding:0 12px;cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}.mute{color:var(--mute)}[hidden]{display:none!important}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.s0{--c:var(--mute)}.s1,.s2{--c:var(--bad)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="rain" viewBox="0 0 24 24"><path d="M7 11a3.200 3.200 0 0 1 .3-6.300 4.600 4.600 0 0 1 8.800.8 2.800 2.800 0 0 1-.3 5.500z" fill="currentColor"/><path d="M8.500 14l-1.500 5M12.500 14l-1.500 5M16.500 14l-1.500 5"/></symbol>
+<symbol id="snow" viewBox="0 0 24 24"><path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500L12 7l2.500-2.500M9.500 19.500L12 17l2.500 2.500M4.500 11l3.300-1L7 6.600M19.500 13l-3.300 1 .8 3.400M19.500 11l-3.300-1 .8-3.400M4.500 13l3.300 1-.8 3.400"/></symbol>
+<symbol id="wind" viewBox="0 0 24 24"><path d="M5 3v18"/><path d="M5 5l15 4v3L5 14z" fill="currentColor"/><path d="M10 6.500v6M15 8v4" stroke="var(--bg)"/></symbol>
+<symbol id="fog" viewBox="0 0 24 24"><path d="M5 7h14M3 12h13M8 17h13"/></symbol>
+<symbol id="storm" viewBox="0 0 24 24"><path d="M14 2L6 13h5l-2 9 9-12h-5z" fill="currentColor"/></symbol>
+</svg>
+<main>
+<style>
+#trip>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+#trip .pick{text-align:left;padding:0;min-height:44px;line-height:1.15;overflow-wrap:anywhere}
+#from{font-size:18px;color:var(--mute)}#to{font-size:clamp(38px,11vw,52px);font-weight:300;letter-spacing:-.02em}
+#swap{justify-self:end;display:grid;place-items:center;width:44px;padding:0;margin-right:-10px;color:var(--mute)}
+#dist{font-size:18px;color:var(--mute);align-self:end;padding-bottom:7px}
+#sample{font-size:14px;color:var(--mute);padding-top:4px}
+#head{font-size:clamp(25px,7vw,34px);font-weight:600;line-height:1.18;letter-spacing:-.01em;text-wrap:balance;margin-top:28px;overflow-wrap:anywhere}
+#sub{margin-top:8px;font-size:17px;line-height:1.45}
+#better{display:block;padding:0;margin-top:6px;text-align:left;font-weight:600;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+</style>
+<h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Drive weather</h1>
+<div id="trip"><div><button class="pick" id="from"></button><button id="swap" aria-label="Swap start and destination"><svg width="26" height="26" viewBox="0 0 24 24" style="stroke-width:1.500"><path d="M7 4v15M3 15l4 4 4-4M17 20V5M13 9l4-4 4 4"/></svg></button><button class="pick" id="to"></button><span id="dist"></span></div></div>
+<p id="sample" hidden>Sample trip with made-up weather, not a real forecast.</p>
+<p id="head" role="status"></p><p id="sub" class="mute"></p>
+<button id="again" hidden style="font-weight:600;text-decoration:underline;text-underline-offset:5px;padding:0;margin-top:14px">Try again</button>
+<button id="better" hidden></button>
+<div id="view" hidden>
+<style>
+#days{display:flex;gap:18px;overflow-x:auto;scrollbar-width:none}#days button{flex:none;padding:0;color:var(--mute);border-bottom:2px solid transparent}#days [aria-pressed=true]{color:var(--ink);font-weight:600}
+#when{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:12px}#when strong{font-size:22px;font-weight:600}
+#bars{height:74px;margin-top:4px}#bars svg{width:100%;height:74px;overflow:visible}
+#dep{width:100%;height:44px;margin:-10px 0 0;display:block;appearance:none;-webkit-appearance:none;background:linear-gradient(var(--line),var(--line)) center/100% 1px no-repeat}
+#dep::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:var(--ink);border:0}
+#dep::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--ink);border:0}
+.ticks{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:0}
+</style>
+<div style="height:26px"></div>
+<div id="days"></div><div id="when"><strong id="leave"></strong><span class="mute" id="arrive"></span></div>
+<div id="bars" aria-hidden="true"></div><input id="dep" type="range" min="0" value="0" aria-label="Leaving time"><div class="ticks" id="ticks"></div>
+<p class="mute" style="font-size:14px;margin-top:8px">The higher the line, the rougher the drive if you leave then.</p>
+<div id="alerts"></div>
+<style>
+#alerts details{border-block:1px solid var(--line)}#alerts details+details{margin-top:-1px}#alerts{margin-top:22px}
+summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+summary::after{content:"Read";color:var(--mute);font-size:14px}details[open] summary::after{content:"Close"}
+#alerts details p{padding-bottom:14px;white-space:pre-line;overflow-wrap:anywhere}#alerts>p{font-size:14px;color:var(--mute)}
+#stops{position:relative;margin:0 -20px}
+#stops>svg{position:absolute;top:0;left:0}
+#stops li{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:10px;align-items:center;height:104px;padding:0 20px 0 146px}
+#stops b{display:block;font-size:19px;font-weight:600;line-height:1.15;overflow-wrap:anywhere}
+#stops em{font-style:normal;display:block;font-size:16px;line-height:1.3;margin-top:2px;color:var(--mute)}
+#stops .s1 em:last-child,#stops .s2 em:last-child{color:var(--bad)}
+#stops small{font-size:14px}
+.dia{color:var(--bad);font-weight:600;font-size:15px}.dia svg{stroke-width:1.400}
+#opts{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:20px}
+select{height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px;font-size:16px}
+#map{height:320px;border-radius:12px;overflow:hidden;isolation:isolate;background:var(--line)}
+.leaflet-container{font:inherit!important}.leaflet-control-attribution{font-size:11px}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .base{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.85)}}
+:root[data-theme=dark] .base{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.85)}
+footer{margin-top:30px;font-size:13px;color:var(--mute)}footer p+p{margin-top:8px}footer a{color:inherit}
+</style>
+<div style="height:26px"></div>
+<ol id="stops"></ol>
+<div id="opts"><label for="extra">Add time for stops</label><select id="extra"><option value="0">None</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 hour</option><option value="7200">2 hours</option></select></div>
+<div id="mapbox"><h2>Map</h2><div id="map" role="region" aria-label="Route map"></div></div>
+<p style="margin-top:14px"><a id="go" style="color:inherit" target="_blank" rel="noopener">Open directions in Google Maps</a></p>
+<footer><p>This is a weather forecast, not a road report. It doesn't know about traffic, closures or road surface, so check your state's road conditions before driving in snow or ice.</p><p id="stamp"></p><p>Weather by <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Route by <a href="https://routing.openstreetmap.de/about.html">FOSSGIS OSRM</a>, data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. US places and alerts from the <a href="https://www.weather.gov/">National Weather Service</a>.</p></footer>
+</div>
+</main>
+<style>
+dialog{width:min(520px,100%);max-width:none;height:min(640px,88dvh);max-height:none;margin:auto auto 0;border:0;border-radius:18px 18px 0 0;background:var(--bg);color:var(--ink);padding:16px 20px max(20px,env(safe-area-inset-bottom));overflow-y:auto}
+@media(min-width:620px){dialog{margin:auto;border-radius:18px}}dialog::backdrop{background:#0008}
+dialog header{display:flex;justify-content:space-between;align-items:center}
+#q{width:100%;height:48px;padding:0 14px;border:1px solid var(--mute);border-radius:8px;background:none;font-size:16px;margin:8px 0}
+dialog li{border-top:1px solid var(--line)}dialog li button{width:100%;text-align:left;padding:8px 0}dialog li span{display:block;font-size:14px;color:var(--mute)}
+</style>
+<dialog id="sheet" aria-labelledby="sh"><header><h2 id="sh" style="margin:0"></h2><button id="done">Done</button></header>
+<input id="q" type="search" placeholder="Search for a town or city" aria-label="Search for a town or city" autocomplete="off">
+<button id="here" style="padding:0">Use my location</button><p id="msg" class="mute" role="status"></p><ul id="found"></ul><h2 id="rh" style="margin-top:20px">Recent places</h2><ul id="recent"></ul></dialog>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const HERE={name:'My location',here:true};
+let {from=HERE,to=null,recent=[],extra=0}=read('dw',{});
+const save=()=>{try{localStorage.setItem('dw',JSON.stringify({from:from.here?HERE:from,to:to?.here?HERE:to,recent,extra}))}catch{}};
+// Pages hosted on Claude can't reach weather or map services, so they show a sample trip
+const demo=!!window.claude||/claude/.test(location.hostname),us=/^en-US/.test(navigator.language);
+let trip=null,dep=0,day=0,D=[],token=0,side='to',hits=[],timer,sno=0,chosen=null;
+const T=c=>Math.round(us?c*9/5+32:c)+'°',spd=k=>us?Math.round(k*.6214)+' mph':Math.round(k)+' km/h',len=m=>us?Math.round(m/1609.34)+' mi':Math.round(m/1000)+' km';
+const at=(t,z)=>new Date(Math.round(t/300)*3e5).toLocaleTimeString(us?'en-US':[],{hour:'numeric',minute:'2-digit',timeZone:z});
+const dur=s=>{const m=Math.round(s/60),h=m/60|0;return(h?h+' hr ':'')+(m%60||!h?m%60+' min':'')};
+const lvl=n=>n<3?0:n<6?1:2;
+async function get(u){const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(t)}}
+
+// How rough the weather is at one place and time: 0 (clear) to 10
+function look(p,t){
+  const h=p.h,i=Math.floor((t-h.time[0])/3600);if(i<0||i>=h.time.length||h.temperature_2m[i]==null)return null;
+  // Rain, snow and gusts are reported for the hour that just ended, so they come from the next value
+  const v=(k,j=i)=>h[k]?.[Math.min(j,h.time.length-1)],c=v('weather_code')??0,tc=v('temperature_2m'),P=v('precipitation_probability',i+1)??0,mm=v('precipitation',i+1)??0,sn=v('snowfall',i+1)??0,g=v('wind_gusts_10m',i+1)??0,vis=v('visibility')??1e5;
+  const A=[];
+  const snow=sn>=.1||[71,73,75,77,85,86].includes(c),ice=[56,57,66,67].includes(c);
+  if(ice)A.push([9,'Freezing rain']);
+  else if(snow&&(P>=20||sn>=.1))A.push(sn>=1?[8,'Heavy snow']:[6,'Snow']);
+  else if(mm>=.1&&tc<=1&&P>=20)A.push([7,'Possible ice']);
+  if(c>=95)A.push([7,'Thunderstorms']);
+  if(!snow&&!ice){const r=Math.round(P/10*(mm>=4?.9:mm>=1.5?.7:mm>=.5?.5:mm>=.1?.35:.2));A.push([r,mm>=4?'Heavy rain':mm>=.5?'Rain':'Light rain'])}
+  if(g>=90)A.push([9,'Dangerous gusts']);else if(g>=70)A.push([7,'Strong gusts']);else if(g>=55)A.push([4,'Gusty wind']);
+  if(vis<200)A.push([9,'Dense fog']);else if(vis<1000)A.push([7,'Fog']);else if(vis<2000&&(c===45||c===48||!mm))A.push([4,'Low visibility']);
+  A.sort((a,b)=>b[0]-a[0]);const [n,why]=A[0]||[0,''];
+  const day=v('is_day'),icon=c>=95?'storm':snow?'snow':(ice||mm>=.1&&P>=20||c>=51&&c<70||c>=80&&c<83)?'rain':vis<1000||c===45||c===48?'fog':c>=2?'cloud':day?'sun':'moon';
+  return{n,why,tc,P,g,icon,sky:c>=3?'Cloudy':c===2?'Partly cloudy':'Clear sky'}
+}
+const eta=(i,t)=>t+(trip.pts[i].f)*(trip.sec+ +extra);
+const run=t=>trip.pts.map((p,i)=>look(p,eta(i,t)));
+const worst=R=>R.some(x=>!x)?null:Math.max(...R.map(x=>x.n));
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+
+function sample(){
+  const now=Date.now()/1000,t0=Math.floor(now/3600)*3600-3600,z='America/Denver',N=[['Denver',4,0],['Golden',3,.13],['Idaho Springs',0,.33],['Georgetown',-2,.46],['Silverthorne',-6,.70],['Copper Mountain',-7,.80],['Vail',-4,1]];
+  return{sec:6300,m:156000,demo:true,at:now,segs:null,alerts:[{event:'Winter storm warning (sample)',near:'Silverthorne',a:0,b:now+5*3600,i:4,text:'This is an example of how an alert looks. It stays closed until you tap it, and only shows if it applies while you would be there.'}],
+    pts:N.map(([name,tc,f],i)=>{const h={time:[],temperature_2m:[],precipitation_probability:[],precipitation:[],snowfall:[],weather_code:[],wind_gusts_10m:[],visibility:[],is_day:[]};
+      for(let j=0;j<190;j++){const t=t0+j*3600,hr=+new Date(t*1000).toLocaleString('en-US',{hour:'numeric',hourCycle:'h23',timeZone:z}),x=j%31,on=i>=3&&i<=5&&x>=0&&x<6,edge=i===2&&x<5||i===6&&x<6;
+        h.time.push(t);h.temperature_2m.push(tc+4*Math.cos((hr-15)/12*Math.PI));h.precipitation_probability.push(on?85:edge?45:4);h.precipitation.push(on?1.6:edge?.3:0);h.snowfall.push(on?1.3:edge&&i===6?.2:0);h.weather_code.push(on?75:edge?(i===6?71:61):i%2?2:3);h.wind_gusts_10m.push(on?58:22);h.visibility.push(on?1500:24000);h.is_day.push(hr>7&&hr<17?1:0)}
+      return{name,f,tz:z,off:-25200,h}})}
+}
+const rad=Math.PI/180,gap=(a,b)=>{const x=(b[0]-a[0])*rad*Math.cos((a[1]+b[1])/2*rad),y=(b[1]-a[1])*rad;return Math.hypot(x,y)*6371000};
+function split(cs,n){
+  const L=[0];for(let i=1;i<cs.length;i++)L.push(L[i-1]+gap(cs[i-1],cs[i]));
+  const all=L.at(-1)||1,out=[],segs=[];let j=1,seg=[cs[0]];
+  for(let k=0;k<n;k++){const d=all*k/(n-1);while(j<cs.length-1&&L[j]<d){seg.push(cs[j]);j++}
+    const a=cs[j-1],b=cs[j],r=Math.min(1,Math.max(0,(d-L[j-1])/((L[j]-L[j-1])||1))),p=k===n-1?cs.at(-1):[a[0]+(b[0]-a[0])*r,a[1]+(b[1]-a[1])*r];
+    out.push(p);if(k){seg.push(p);segs.push(seg.map(c=>[c[1],c[0]]))}seg=[p]}
+  return{out,segs}
+}
+const find=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok({name:'My location',here:true,lat:+p.coords.latitude.toFixed(3),lon:+p.coords.longitude.toFixed(3)}),e=>no(Error(e.code===1?'denied':'nofix')),{timeout:15000,maximumAge:120000}):no(Error('nofix')));
+async function plan(){
+  const A=from.here?await find():from,B=to.here?await find():to;
+  if(gap([A.lon,A.lat],[B.lon,B.lat])<1500)throw Error('same');
+  let r;try{r=await get(`https://routing.openstreetmap.de/routed-car/route/v1/driving/${A.lon},${A.lat};${B.lon},${B.lat}?overview=simplified&geometries=geojson`)}catch(e){throw Error(/^4/.test(e.message)&&e.message!=='429'?'noroute':'route')}
+  const R=r.routes?.[0];if(r.code!=='Ok'||!R)throw Error('noroute');
+  if(R.duration>60*3600)throw Error('long');
+  // One point about every 30 minutes of driving
+  const n=Math.min(13,Math.max(5,Math.round(R.duration/1800)+1)),{out,segs}=split(R.geometry.coordinates,n),la=out.map(p=>p[1].toFixed(3)),lo=out.map(p=>p[0].toFixed(3));
+  let w;try{w=await get(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&timeformat=unixtime&timezone=auto&forecast_days=8&hourly=temperature_2m,precipitation_probability,precipitation,snowfall,weather_code,wind_gusts_10m,visibility,is_day`)}catch{throw Error('weather')}
+  if(!Array.isArray(w)||w.length!==n)throw Error('weather');
+  const [N,W]=await Promise.all([Promise.allSettled(out.map((_,i)=>i&&i<n-1?get(`https://api.weather.gov/points/${la[i]},${lo[i]}`):null)),Promise.allSettled(out.map((_,i)=>get(`https://api.weather.gov/alerts/active?point=${la[i]},${lo[i]}`)))]);
+  const names=out.map((_,i)=>i===0?A.name:i===n-1?B.name:N[i].value?.properties?.relativeLocation?.properties?.city||len(R.distance*i/(n-1))+' in');
+  const seen={},ok=W.some(x=>x.status==='fulfilled');
+  W.forEach((x,i)=>(x.value?.features||[]).forEach(q=>{const p=q.properties,id=p.event+p.headline;(seen[id]??={event:p.event,near:names[i],i,at:[],a:Date.parse(p.onset||p.effective)/1000||0,b:Date.parse(p.ends||p.expires)/1000||1e12,text:[p.headline,p.description,p.instruction].filter(Boolean).join('\n\n')}).at.push(i)}));
+  return{sec:R.duration,m:R.distance,at:Date.now()/1000,A,B,segs,alerts:ok?Object.values(seen):null,partial:W.some(x=>x.status!=='fulfilled'),
+    pts:w.map((q,i)=>({name:names[i],f:i/(n-1),tz:q.timezone,off:q.utc_offset_seconds,h:q.hourly,ll:[+la[i],+lo[i]]}))}
+}
+const WHY={denied:"Location is off. Allow it for this site in your phone's settings, or tap the top box and choose a starting town.",nofix:"Couldn't find where you are. Tap the top box and choose a starting town.",same:'Those two places are too close together. Pick somewhere farther away.',noroute:"Couldn't find a driving route between those places.",long:'That drive is longer than this app can forecast. Try one leg at a time.',route:"The route service isn't answering. Try again in a moment.",weather:"Couldn't load the weather. Check your connection and try again."};
+function names(){$('from').textContent=trip?.demo?'Denver':from.name;$('to').textContent=trip?.demo?'Vail':to?to.name:'Where are you going?';$('dist').textContent=trip?len(trip.m):''}
+async function load(quiet){
+  const me=++token;
+  if(demo){trip=sample();names();$('sample').hidden=false;draw();return}
+  if(!to){trip=null;names();$('view').hidden=$('better').hidden=true;$('again').hidden=true;$('head').textContent='Where are you driving?';$('sub').textContent='Pick a destination to see the weather at each point, at the time you would get there.';return}
+  if(!quiet)trip=null;names();$('again').hidden=true;if(!quiet){$('view').hidden=$('better').hidden=true;$('head').textContent='Checking the road';$('sub').textContent='Finding your route and its weather.'}
+  try{const t=await plan();if(me!==token)return;trip=t;if(!quiet){day=0;dep=0;chosen=null}draw()}
+  catch(e){if(me!==token)return;if(quiet&&trip){$('stamp').textContent="Couldn't refresh. "+$('stamp').textContent;return}trip=null;$('head').textContent="Couldn't plan this drive";$('sub').textContent=WHY[e.message]||WHY.weather;$('again').hidden=false}
+}
+function draw(){
+  const now=Date.now()/1000,o=trip.pts[0],mid=Math.floor((now+o.off)/86400)*86400-o.off;
+  $('view').hidden=false;names();
+  $('days').innerHTML=[0,1,2,3,4,5].map(i=>`<button data-d="${i}" aria-pressed="${i===day}">${i?new Date((mid+i*86400+43200)*1000).toLocaleDateString('en',{weekday:'short',timeZone:o.tz}):'Today'}</button>`).join('');
+  D=[];const s=mid+day*86400;if(!day)D.push(now);for(let t=s;t<s+86400;t+=1800)if(t>now+300)D.push(t);
+  if(chosen){let b=0;D.forEach((t,i)=>{if(Math.abs(t-chosen)<Math.abs(D[b]-chosen))b=i});dep=b}
+  dep=Math.min(dep,D.length-1);$('dep').max=D.length-1;$('dep').value=dep;$('extra').value=extra;
+  curve();
+  $('ticks').innerHTML=[0,D.length>>1,D.length-1].map(i=>`<span>${!i&&!day?'Now':at(D[i],o.tz)}</span>`).join('');
+  $('stamp').textContent=`${len(trip.m)}, about ${dur(trip.sec)} of driving without traffic. ${trip.demo?'Sample weather.':'Updated '+at(trip.at)+'.'}`;
+  const e=trip.pts.at(-1);$('go').href='https://www.google.com/maps/dir/?api=1&travelmode=driving&'+(trip.demo?'origin=Denver&destination=Vail':`${from.here?'':`origin=${trip.A.lat},${trip.A.lon}&`}destination=${trip.B.lat},${trip.B.lon}`);
+  show();map()
+}
+function show(){
+  const t=D[dep],o=trip.pts[0],e=trip.pts.at(-1),R=run(t),w=worst(R),last=trip.pts.length-1,z=(i)=>trip.pts[i].tz;
+  dot();
+  $('leave').textContent=!day&&!dep?'Leave now':'Leave at '+at(t,o.tz);$('arrive').textContent='Arrive '+at(eta(last,t),e.tz);$('dep').setAttribute('aria-valuetext',$('leave').textContent);
+  $('better').hidden=true;
+  if(w==null){$('head').textContent='Too far ahead to forecast';$('sub').textContent='Part of this drive is past the end of the forecast. Pick an earlier day.'}
+  else if(w<3){$('head').textContent='Nothing rough all the way to '+(e.here?'you':e.name);const c=R.map(x=>x.tc);$('sub').textContent=`${T(Math.min(...c))} to ${T(Math.max(...c))} along the route, no rain, snow, fog or strong wind expected.`}
+  else{
+    const k=R.findIndex(x=>x.n===w);let a=k,b=k;while(a>0&&R[a-1].n>=3)a--;while(b<last&&R[b+1].n>=3)b++;
+    const nm=i=>trip.pts[i].here||i===0&&from.here&&!demo?'your start':trip.pts[i].name,x=R[k].why;
+    $('head').textContent=a===b||nm(a)===nm(b)?`${x} near ${nm(k)}`:a===0&&b===last?`${x} on this drive, worst near ${nm(k)}`:`${x} ${nm(a)} to ${nm(b)}`;
+    const other=R.some((q,i)=>q.n>=3&&(i<a||i>b));
+    $('sub').textContent=(a===b?`You'd be there around ${at(eta(k,t),z(k))}.`:`You'd be in it from about ${at(eta(a,t),z(a))} to ${at(eta(b,t),z(b))}.`)+(other?' There is more weather elsewhere on the route.':a===0&&b===last?'':' The rest looks clear.');
+    // Suggest the nearest leaving time that day that is clearly calmer
+    let best=-1,bw=w;D.forEach((q,i)=>{const v=worst(run(q));if(v!=null&&v<=w-2&&(v<bw||v===bw&&Math.abs(i-dep)<Math.abs(best-dep))){bw=v;best=i}});
+    if(best>=0){$('better').hidden=false;$('better').dataset.i=best;$('better').textContent=(best||day?`Leave at ${at(D[best],o.tz)}`:'Leave now')+(bw<3?' and you should miss it':' for a calmer drive')}
+  }
+  const rows=trip.pts.map((p,i)=>{const x=R[i],q=eta(i,t),zone=p.off!==o.off?new Date(q*1000).toLocaleTimeString('en-US',{timeZone:p.tz,timeZoneName:'short'}).split(' ').pop():'';
+    return`<li class="s${x?lvl(x.n):0}"><span><b>${esc(p.name)}</b><em>${at(q,p.tz)}${zone?` <small>${esc(zone)}</small>`:''}${x?`, ${T(x.tc)}`:''}</em><em>${x?(x.n>=3?x.why:x.sky)+(x.P>=10&&/snow|rain|ice|Thunder/i.test(x.why)?(x.n>=3?`, ${x.P}%`:`, ${x.P}% chance of ${/snow/i.test(x.why)?'snow':'rain'}`):'')+(x.g>=40?`, gusts ${spd(x.g)}`:''):'No forecast yet'}</em></span>${x&&x.n>=3?board(x.why):''}</li>`}).join('');
+  $('stops').innerHTML=scene(R)+rows;
+  const L=trip.alerts===null?null:trip.alerts.filter(x=>(x.at||[x.i]).some(i=>{const q=eta(i,t);return q>=x.a&&q<=x.b}));
+  $('alerts').innerHTML=(L===null?'<p>Weather alerts aren\'t available for this route right now. They only cover the US.</p>':L.map(x=>`<details><summary><span>${esc(x.event)}, ${esc(x.near)}</span></summary><p>${esc(x.text)}</p></details>`).join('')+(trip.partial?'<p>Some places couldn\'t be checked for alerts.</p>':''));
+  // Never call a drive clear without mentioning an official alert that applies to it
+  if(L?.length&&w!=null&&w<3){$('head').textContent='Official alert on this route';$('sub').textContent+=` But check the ${L.length>1?L.length+' alerts':'alert'} below before you go.`}
+  paint(R)
+}
+const board=w=>`<span class="dia" aria-hidden="true">${/ice|freez/i.test(w)?'Ice':`<svg width="32" height="32"><use href="#${/snow/i.test(w)?'snow':/thunder/i.test(w)?'storm':/gust|wind/i.test(w)?'wind':/fog|visib/i.test(w)?'fog':'rain'}"/></svg>`}</span>`;
+// One smooth line for the day: how rough the drive is for each leaving time
+let pts=[];
+function curve(){
+  const W=$('bars').clientWidth;if(!W||!D.length)return;
+  const V=D.map(t=>worst(run(t))),y=n=>68-(n??0)*5.8;pts=V.map((n,i)=>[13+(W-26)*(D.length>1?i/(D.length-1):0),y(n)]);
+  let p='M'+pts[0];for(let i=1;i<pts.length;i++){const m=(pts[i-1][0]+pts[i][0])/2;p+=`C${m} ${pts[i-1][1]} ${m} ${pts[i][1]} ${pts[i]}`}
+  $('bars').innerHTML=`<svg><defs><linearGradient id="cg" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${y(3.200)}" y2="${y(1.800)}"><stop stop-color="var(--bad)"/><stop offset="1" stop-color="var(--road)"/></linearGradient></defs><path d="${p}" stroke="url(#cg)" stroke-width="2.500"/><circle id="dot" r="5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/></svg>`;dot()
+}
+function dot(){const d=$('dot'),p=pts[dep];if(d&&p){d.setAttribute('cx',p[0]);d.setAttribute('cy',p[1])}}
+const ro=new ResizeObserver(()=>{if(trip)curve()});ro.observe($('bars'));
+// The road runs through every stop, and turns to the accent color where the drive gets rough
+function scene(R){
+  const H=104,N=R.length,h=H*N,X=y=>72+31*Math.sin(y/H*1.35+.4)+10*Math.sin(y/H*.55+2);
+  let p='';for(let y=H*.5;y<=h-H*.5+1;y+=6)p+=(p?'L':'M')+X(y).toFixed(1)+' '+y.toFixed(1);
+  const st=R.map((x,i)=>[.2,.8].map(e=>`<stop offset="${((i+e)/N).toFixed(4)}" stop-color="var(--${x&&x.n>=6?'bad':x&&x.n>=3?'care':'road'})"/>`).join('')).join('');
+  // Rain and snow fall lightly beside the road where they're expected
+  let bits='';R.forEach((x,i)=>{const k=x&&x.n>=3?x.icon:'';if(k!=='snow'&&k!=='rain'&&k!=='storm'&&k!=='fog')return;
+    for(let j=0;j<11;j++){const q=Math.abs(Math.sin((i*11+j)*12.9898)*43758.5453)%1,y=(i+(j+.5)/11)*H,a=8+q*126;if(Math.abs(a-X(y))<24)continue;
+      bits+=k==='snow'?`<circle cx="${a}" cy="${y}" r="1.700" fill="var(--mute)" stroke="none"/>`:k==='fog'?`<path d="M${a-7} ${y}h14"/>`:`<path d="M${a} ${y}l-3 9"/>`}});
+  const end=(y)=>`<circle cx="${X(y)}" cy="${y}" r="6" fill="var(--bg)" stroke="var(--ink)" stroke-width="2.500"/>`;
+  return`<svg width="146" height="${h}" aria-hidden="true"><defs><linearGradient id="rg" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="${h}">${st}</linearGradient></defs><g stroke="var(--mute)" stroke-width="1.300">${bits}</g><path d="${p}" stroke="url(#rg)" stroke-width="22"/><path d="${p}" stroke="var(--bg)" stroke-width="1.600" stroke-dasharray="9 11"/>${end(H*.5)}${end(h-H*.5)}</svg>`
+}
+let M,lines=[],mapped;
+const lib=()=>window.L?Promise.resolve():new Promise((ok,no)=>{const u='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.',c=document.createElement('link'),j=document.createElement('script');c.rel='stylesheet';c.href=u+'css';j.src=u+'js';j.onload=ok;j.onerror=no;document.head.append(c,j)});
+const css=v=>{const s=document.createElement('i');s.style.color=`var(${v})`;document.body.append(s);const c=getComputedStyle(s).color;s.remove();return c};
+function paint(R){if(!lines.length||mapped!==trip)return;const C=['--road','--care','--bad'].map(css);lines.forEach((l,i)=>l.setStyle({color:C[Math.max(lvl(R[i]?.n??0),lvl(R[i+1]?.n??0))]}))}
+async function map(){
+  $('mapbox').hidden=!trip.segs;if(!trip.segs)return;
+  try{await lib()}catch{$('mapbox').hidden=true;return}
+  if(!trip||!trip.segs||mapped===trip)return;mapped=trip;
+  // One finger still scrolls the page; two fingers or the buttons move the map
+  if(!M){M=L.map('map',{dragging:!L.Browser.mobile,scrollWheelZoom:false,maxZoom:13});M.attributionControl.setPrefix(false);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:13,className:'base',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(M)}
+  lines.forEach(l=>l.remove());M.eachLayer(l=>{if(l instanceof L.CircleMarker&&!(l instanceof L.Polyline))l.remove()});
+  M.invalidateSize();lines=trip.segs.map(s=>L.polyline(s,{weight:7,opacity:.95}).addTo(M));
+  M.fitBounds(L.featureGroup(lines).getBounds(),{padding:[26,26],animate:false});
+  for(const i of[0,trip.pts.length-1])L.circleMarker(trip.pts[i].ll,{radius:7,weight:3,color:'#fff',fillColor:'#15171a',fillOpacity:1,interactive:false}).addTo(M);
+  paint(run(D[dep]))
+}
+const row=(c,i,a)=>`<li><button data-${a}="${i}">${esc(c.name)}<span>${esc(c.area)}</span></button></li>`;
+// Cities saved in Quiet weather, when both apps live at the same address
+const past=()=>{const L=[...recent,...(read('qw',{}).cities||[]).filter(c=>!c.here&&c.lat!=null)];return L.filter((c,i)=>L.findIndex(x=>x.name===c.name&&x.area===c.area)===i).slice(0,10)};
+function list(){$('found').innerHTML=hits.map((c,i)=>row(c,i,'f')).join('');const p=demo?[]:past();$('recent').innerHTML=p.map((c,i)=>row(c,i,'r')).join('');$('rh').hidden=!p.length;$('here').hidden=demo}
+function openSheet(s){side=s;$('sh').textContent=s==='from'?'Starting from':'Going to';$('q').value='';hits=[];$('msg').textContent=demo?'This preview has one sample trip. The live app can search any town.':'';list();$('sheet').showModal()}
+function choose(c){if(side==='from')from=c;else to=c;if(!c.here)recent=[c,...recent.filter(x=>x.name!==c.name||x.area!==c.area)].slice(0,8);save();$('sheet').close();load()}
+async function search(){
+  const q=$('q').value.trim(),no=++sno;hits=[];if(demo)return;$('msg').textContent='';if(q.length<2){list();return}
+  try{const r=await get('https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&name='+encodeURIComponent(q.split(',')[0]));if(no!==sno)return;hits=(r.results||[]).map(x=>({name:x.name,area:[x.admin1,x.country].filter(Boolean).join(', '),lat:+x.latitude.toFixed(4),lon:+x.longitude.toFixed(4)}));if(!hits.length)$('msg').textContent='No town found. Try the nearest town, not a street address.'}
+  catch{if(no!==sno)return;$('msg').textContent="Couldn't search. Check your connection."}
+  list()
+}
+$('from').onclick=()=>openSheet('from');$('to').onclick=()=>openSheet('to');$('done').onclick=()=>$('sheet').close();
+$('swap').onclick=()=>{if(demo||!to)return;[from,to]=[to,from];save();load()};
+$('q').oninput=()=>{clearTimeout(timer);timer=setTimeout(search,350)};
+$('here').onclick=()=>choose(HERE);
+$('sheet').onclick=e=>{const b=e.target.closest('li button');if(b)choose(b.dataset.f?hits[b.dataset.f]:past()[b.dataset.r])};
+$('again').onclick=()=>load();
+$('days').onclick=e=>{const b=e.target.closest('button');if(!b)return;day=+b.dataset.d;const o=trip.pts[0].off;
+  // Open another day at 8 am
+  chosen=day?Math.floor((Date.now()/1000+o)/86400)*86400-o+day*86400+8*3600:null;dep=0;draw()};
+$('dep').oninput=e=>{dep=+e.target.value;chosen=!day&&!dep?null:D[dep];show()};
+$('better').onclick=e=>{dep=+e.target.dataset.i;chosen=!day&&!dep?null:D[dep];$('dep').value=dep;show()};
+$('extra').onchange=e=>{extra=+e.target.value;save();draw()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&trip&&Date.now()/1000-trip.at>600){if(chosen&&chosen<Date.now()/1000)chosen=null,day=0,dep=0;load(true)}});
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({day,chosen}));
+const start=s=>{if(s?.chosen){day=s.day;chosen=s.chosen}load()};
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
